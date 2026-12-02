@@ -1,5 +1,5 @@
 /* Kitchen guide: every party in a month with what the kitchen needs (time, headcount, menu, allergies). Opened from the manager calendar. */
-import * as R from './rules.js?v=202612021853';
+import * as R from './rules.js?v=202612021856';
 const { SPACES, esc, fmtT } = R;
 
 const qs = new URLSearchParams(location.search);
@@ -8,6 +8,9 @@ let data = null;
 const sheet = document.getElementById('sheet'), btn = document.getElementById('printBtn');
 const incHeld = document.getElementById('incHeld'), fromToday = document.getElementById('fromToday');
 btn.addEventListener('click', () => window.print());
+const wordBtn = document.getElementById('wordBtn');
+wordBtn.addEventListener('click', () => { if (shown) downloadWord(shown) });
+let shown = null; // the parties currently on screen, grouped by date
 incHeld.addEventListener('change', render); fromToday.addEventListener('change', render);
 const shift = d => { const [y, m] = month.split('-').map(Number), k = y * 12 + (m - 1) + d; month = `${Math.floor(k / 12)}-${R.pad(k % 12 + 1)}`; history.replaceState(null, '', '?month=' + month); load() };
 document.getElementById('prevM').addEventListener('click', () => shift(-1));
@@ -77,16 +80,55 @@ function render() {
   if (!list.length) { sheet.innerHTML = '<p>No parties booked for this month' + (fromToday.checked ? ' from today on' : '') + (incHeld.checked ? '' : ' (not counting parties on hold)') + '.</p>'; btn.disabled = false; return }
   const guests = list.reduce((n, b) => n + (+b.guests || 0), 0);
   sheet.innerHTML = `<div class="kg-cover">
-      <header class="head"><div class="headl"><img class="plogo" src="/img/logo.jpg?v=202612021853" alt="Cantina Laredo"><div><div class="brand">${esc(R.BRAND)} · ${esc(R.LOCATION)}</div><h1>Kitchen guide · ${esc(monthName())}</h1></div></div>
+      <header class="head"><div class="headl"><img class="plogo" src="/img/logo.jpg?v=202612021856" alt="Cantina Laredo"><div><div class="brand">${esc(R.BRAND)} · ${esc(R.LOCATION)}</div><h1>Kitchen guide · ${esc(monthName())}</h1></div></div>
         <div class="meta"><div><b>${list.length}</b> parties on <b>${days.length}</b> date${days.length === 1 ? '' : 's'} · <b>${guests}</b> guests</div><div class="muted">Printed ${esc(R.fmtStamp(Date.now()))}</div></div></header>
       <table class="kg-glance"><thead><tr><th>Date</th><th>Time</th><th>Party</th><th>Space</th><th class="num">Guests</th><th>Food</th></tr></thead><tbody>${days.map(([ds, ps]) => ps.map((b, k) => `<tr class="${b.status === 'held' ? 'held' : ''} ${k === 0 ? 'first' : ''}"><td>${k === 0 ? esc(R.fmtShort(ds)) : ''}</td><td>${esc(timing(b).start)}</td><td>${esc(b.name)}${b.status === 'held' ? ' <em>(on hold)</em>' : ''}${b.notes ? ' <span class="flag" title="Has special instructions">!</span>' : ''}</td><td>${esc(SPACES[b.space].name)}</td><td class="num">${b.guests}</td><td>${esc(foodShort(b))}</td></tr>`).join('')).join('')}</tbody></table>
       <p class="muted small">Each date has its own page after this one. ! = allergies or special instructions.</p></div>
     ${days.map(([ds, ps]) => dayPage(ds, ps)).join('')}`;
-  btn.disabled = false;
+  shown = days; btn.disabled = false; wordBtn.disabled = false;
+}
+
+/* ---------- Download for Word: the same guide as an editable Word file ---------- */
+function wordParty(b) {
+  const t = timing(b), f = R.foodInfo(b.food), g = +b.guests || 0, held = b.status === 'held';
+  let food = '';
+  if (!f) food = '<p><b>Food:</b> not chosen yet. Check with the manager.</p>';
+  else if (f.id === 'menu') food = '<p><b>Ordering off the menu.</b> Guests order off the regular menu at the event. No set menu to prep.</p>';
+  else if (f.menu) {
+    const m = f.menu;
+    food = `<p><b>${esc(f.name)}</b></p><p><b>${esc(m.appsLabel || 'Appetizers')} (for the table):</b> ${m.apps.map(esc).join(' · ')}</p>
+      <p><b>Entrée choices</b> (each guest picks one):</p>
+      <table class="ent"><tr><th style="width:0.7in">Count</th><th>Entrée</th></tr>${m.entrees.map(x => `<tr><td>&nbsp;</td><td><b>${esc(x.name)}</b> – ${esc(x.desc)}</td></tr>`).join('')}<tr><td>&nbsp;</td><td><b>Total (should equal ${g})</b></td></tr></table>
+      ${m.desserts ? `<p><b>Postres:</b> ${esc(m.desserts)}</p>` : ''}`;
+  } else if (f.buffet) food = `<p><b>${esc(f.name)}</b> for ${g}. ${esc(f.desc || '')}</p>${b.brunchAdd ? '<p>Add coffee, tea and orange juice.</p>' : ''}`;
+  if (+b.platS || +b.platL) food += `<p><b>Appetizer platters:</b> ${+b.platS ? `${+b.platS} small (feeds 12–15)` : ''}${+b.platS && +b.platL ? ', ' : ''}${+b.platL ? `${+b.platL} large (feeds 18–21)` : ''}, chef's choice</p>`;
+  return `<h3>${esc(t.start)} · ${esc(b.name)} · ${g} guests${held ? ' (ON HOLD – not confirmed)' : ''}</h3>
+    <p class="sub">${esc(R.fmtShort(b.date))} · ${esc(SPACES[b.space].name)} · ${esc(t.detail)} · ${esc(b.type || 'Party')} · final count due ${esc(countDue(b))}</p>
+    ${food}
+    <table class="notes"><tr><td><b>Allergies &amp; special instructions:</b> ${b.notes ? esc(b.notes).replace(/\n/g, '<br>') : 'None noted on the booking.'}</td></tr></table>
+    <p><b>Final count:</b> ________ &nbsp;&nbsp; <b>Prep notes:</b></p><p>&nbsp;</p>`;
+}
+function downloadWord(days) {
+  const all = days.flatMap(d => d[1]), guests = all.reduce((n, b) => n + (+b.guests || 0), 0), brk = '<br clear="all" style="page-break-before:always">';
+  const cover = `<h1>Kitchen guide · ${esc(monthName())}</h1><p class="sub">${esc(R.BRAND)} · ${esc(R.LOCATION)} · ${all.length} parties on ${days.length} date${days.length === 1 ? '' : 's'} · ${guests} guests · printed ${esc(R.fmtStamp(Date.now()))}</p>
+    <table class="glance"><tr><th>Date</th><th>Time</th><th>Party</th><th>Space</th><th>Guests</th><th>Food</th></tr>${all.map(b => `<tr><td>${esc(R.fmtShort(b.date))}</td><td>${esc(timing(b).start)}</td><td>${esc(b.name)}${b.status === 'held' ? ' (on hold)' : ''}${b.notes ? ' <b>!</b>' : ''}</td><td>${esc(SPACES[b.space].name)}</td><td>${b.guests}</td><td>${esc(foodShort(b))}</td></tr>`).join('')}</table>
+    <p class="sub">Each date has its own page. ! = allergies or special instructions.</p>`;
+  const pages = days.map(([ds, ps]) => `${brk}<h1>${esc(R.fmtLong(ds))}</h1><p class="sub">${ps.length} part${ps.length === 1 ? 'y' : 'ies'} · ${ps.reduce((n, b) => n + (+b.guests || 0), 0)} guests · ${ps.map(b => `${esc(timing(b).start)} ${esc(b.name)} (${b.guests})`).join(' · ')}</p>${ps.map(wordParty).join('<hr>')}`).join('');
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Kitchen guide ${esc(monthName())}</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
+<style>@page Section1{size:8.5in 11in;margin:0.6in 0.6in 0.6in 0.6in}div.Section1{page:Section1}
+body{font-family:Calibri,Arial,sans-serif;font-size:11pt}h1{font-family:Georgia,serif;font-size:20pt;color:#B63E36;margin:0 0 2pt}
+h3{font-size:13pt;margin:10pt 0 2pt;color:#1C1918}p{margin:3pt 0}.sub{color:#655D59;font-size:9.5pt}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #BBB;padding:3pt 5pt;vertical-align:top;font-size:10pt;text-align:left}
+th{background:#F3E4E1}table.notes td{border:2px solid #B63E36;background:#FBEDEB}hr{border:0;border-top:1px solid #CCC;margin:8pt 0}</style></head>
+<body><div class="Section1">${cover}${pages}</div></body></html>`;
+  const blob = new Blob(['﻿', html], { type: 'application/msword' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Kitchen guide ${month}.doc`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove() }, 1000);
 }
 
 async function load() {
-  data = null; btn.disabled = true; render(); sheet.innerHTML = '<p class="loading">Loading parties…</p>';
+  data = null; shown = null; btn.disabled = true; wordBtn.disabled = true; render(); sheet.innerHTML = '<p class="loading">Loading parties…</p>';
   try {
     const r = await fetch('/manager/api/calendar?month=' + month, { cache: 'no-store' });
     const j = await r.json().catch(() => ({}));

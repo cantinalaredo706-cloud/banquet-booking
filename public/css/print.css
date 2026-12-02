@@ -106,3 +106,4 @@ h2{font-family:var(--f-display);font-weight:400;font-size:1.1rem;margin:0 0 6px}
   .kg-day{break-before:page;border-top:0;margin-top:0;padding-top:0}
   .kg-dayhead h1{font-size:18pt}
 }
+.tb-btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
