@@ -93,3 +93,16 @@ h2{font-family:var(--f-display);font-weight:400;font-size:1.1rem;margin:0 0 6px}
 .kg-lines{height:3.2em;background:repeating-linear-gradient(to bottom,transparent 0,transparent 1.55em,var(--line) 1.55em,var(--line) 1.6em)}
 .kg-warn{color:#A3372A;font-weight:600}
 @media print{.kg-party{break-inside:avoid}.kg-notes.has{background:#fff}.tb-check,.kg-nav{display:none}}
+/* Kitchen guide: one page per date */
+.kg-day{display:flex;flex-direction:column;gap:10px;padding-top:18px;border-top:3px solid var(--accent);margin-top:18px}
+.kg-dayhead{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.kg-dayhead h1{font-size:1.6rem}
+.kg-dayhead .meta{max-width:55%}
+.kg-name{font-family:var(--f-display);font-weight:400;font-size:1.25rem;margin:2px 0}
+.kg-party h4{font-size:1em;margin:0 0 4px}
+.kg-glance tr.first td{border-top:2px solid var(--line)}
+@media print{
+  .kg-cover{break-after:page}
+  .kg-day{break-before:page;border-top:0;margin-top:0;padding-top:0}
+  .kg-dayhead h1{font-size:18pt}
+}
