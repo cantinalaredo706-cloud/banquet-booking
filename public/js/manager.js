@@ -1,5 +1,5 @@
 /* Manager view: approve or decline held bookings, see upcoming parties and every email the site sent. */
-import * as R from './rules.js?v=202611201731';
+import * as R from './rules.js?v=202612021837';
 const { SPACES, esc, money, fmtShort, fmtT } = R;
 
 document.getElementById('brand-line').textContent = `Manager view · ${R.BRAND} · ${R.LOCATION}`;
@@ -104,7 +104,7 @@ function calendarView() {
   const selB = calSel != null ? findB(calSel) : null;
   return `<div class="calwrap">
     <div class="card"><div class="mc-head"><div><h2>${monthName}</h2><p class="muted small">${list ? `${list.length} part${list.length === 1 ? 'y' : 'ies'} · ${guestsN} guests${heldN ? ` · <b>${heldN} on hold</b>` : ''}` : calErr ? esc(calErr.message) : 'Loading…'}</p></div>
-      <div class="mc-nav"><button type="button" class="btn ghost small" data-action="calnav" data-dir="-1" aria-label="Previous month">←</button><button type="button" class="btn ghost small" data-action="calnav" data-dir="0">Today</button><button type="button" class="btn ghost small" data-action="calnav" data-dir="1" aria-label="Next month">→</button></div></div>
+      <div class="mc-nav"><a class="btn ghost small" href="/manager/kitchen.html?month=${calMonth}" target="_blank" rel="noopener" title="Printable guide for the kitchen: times, headcounts, menus and allergies">Kitchen guide</a><button type="button" class="btn ghost small" data-action="calnav" data-dir="-1" aria-label="Previous month">←</button><button type="button" class="btn ghost small" data-action="calnav" data-dir="0">Today</button><button type="button" class="btn ghost small" data-action="calnav" data-dir="1" aria-label="Next month">→</button></div></div>
       <div class="mc-legend"><span class="sp-pdr">Private Dining Room</span><span class="sp-dr">Dining Room</span><span class="sp-bar">Bar</span><span class="held-key">On hold (dashed)</span></div>
       <div class="mcal ${list ? '' : 'loading'}">${cells}</div>
       ${list && !list.length ? '<p class="empty" style="margin-top:10px">No parties booked this month.</p>' : ''}</div>
